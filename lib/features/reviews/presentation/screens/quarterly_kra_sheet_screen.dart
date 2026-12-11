@@ -312,13 +312,14 @@ class _QuarterlyKraSheetScreenState
     required String kraName,
     required String monthLabel,
   }) async {
-    // The reporting manager moderates a self-assessment; they never inflate it.
-    // So their score for a KRA is capped at the employee's own score for that
-    // same KRA and month. Enforced here (the ceiling passed into the sheet) and
-    // again on commit inside the sheet.
+    // Every rater after the employee moderates the self-assessment; nobody
+    // inflates it. So the reporting manager's, HR's, Finance's and
+    // Management's score for a KRA is capped at the employee's own score for
+    // that same KRA and month (the server refuses anything above it). Enforced
+    // here (the ceiling passed into the sheet) and again on commit.
     double? capPct;
     String? capNote;
-    if (stage == ReviewStage.reportingManagerRating) {
+    if (isCappedBySelf(stage)) {
       final selfValue =
           _currentScore(review, rowId, ReviewStage.selfRating)?.value;
       if (selfValue != null) {
@@ -366,7 +367,7 @@ class _QuarterlyKraSheetScreenState
       // read as ABOVE a self score of 1.7. And never above the self score
       // the slider was capped at.
       var value = scoreFromPct(result, maxScore);
-      if (stage == ReviewStage.reportingManagerRating) {
+      if (isCappedBySelf(stage)) {
         final selfValue =
             _currentScore(review, rowId, ReviewStage.selfRating)?.value;
         if (selfValue != null && value > selfValue) value = selfValue;
@@ -957,6 +958,12 @@ class _QuarterlyKraSheetScreenState
               value =
                   scoreFromPct(rp, row.maxScore); // copy the Review score in
             }
+          }
+          // Never above the employee's self score (the server refuses it, and
+          // a Review score saved before that rule could be above it).
+          final selfValue = row.scoreFor(ReviewStage.selfRating)?.value;
+          if (value != null && selfValue != null && value > selfValue) {
+            value = selfValue;
           }
           if (value != null) {
             rowScores[row.id] = RowScore(
@@ -5516,6 +5523,15 @@ bool isMonthClosedForRating(ReviewPeriod m, DateTime now) =>
 ///
 /// Deliberately per KRA rather than per month: each KRA is rated on its own
 /// row, so one unrated KRA should not close the ones the employee has done.
+/// Whether [stage]'s score is capped at the employee's self score: every
+/// rater after the employee — the reporting manager, the Review raters (HR /
+/// Accounts, Finance) and Management. Mirrors the server's CAPPED_STAGES.
+bool isCappedBySelf(ReviewStage stage) =>
+    stage == ReviewStage.reportingManagerRating ||
+    stage == ReviewStage.accountHrRating ||
+    stage == ReviewStage.financeRating ||
+    stage == ReviewStage.managementReview;
+
 @visibleForTesting
 bool isCellOpenForEntry({
   required ReviewStage stage,
