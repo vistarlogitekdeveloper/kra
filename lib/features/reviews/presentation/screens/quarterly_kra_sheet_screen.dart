@@ -357,7 +357,16 @@ class _QuarterlyKraSheetScreenState
 
     setState(() => _saving = true);
     try {
-      final value = result / 100 * maxScore;
+      // Rounded to the column's 4 decimals: pct / 100 x max in floating
+      // point turns 17% of 10 into 1.7000000000000002, which the server
+      // read as ABOVE a self score of 1.7. And never above the self score
+      // the slider was capped at.
+      var value = scoreFromPct(result, maxScore);
+      if (stage == ReviewStage.reportingManagerRating) {
+        final selfValue =
+            _currentScore(review, rowId, ReviewStage.selfRating)?.value;
+        if (selfValue != null && value > selfValue) value = selfValue;
+      }
       // Preserve any Reason / Proof note already on this score — editing the
       // number must not wipe the employee's justification.
       final current = _currentScore(review, rowId, stage);
@@ -927,7 +936,8 @@ class _QuarterlyKraSheetScreenState
           } else {
             final rp = review.reviewPctForRow(row);
             if (rp != null && row.maxScore > 0) {
-              value = rp / 100 * row.maxScore; // copy the Review score in
+              value =
+                  scoreFromPct(rp, row.maxScore); // copy the Review score in
             }
           }
           if (value != null) {
@@ -5772,3 +5782,9 @@ class _ReopenMonthsDialogState extends State<_ReopenMonthsDialog> {
     );
   }
 }
+
+/// A percentage of a KRA's max score, as the stored value: rounded to the
+/// 4 decimals the server keeps (numeric(7,4)) so 17% of 10 is 1.7, not
+/// 1.7000000000000002.
+double scoreFromPct(num pct, num maxScore) =>
+    (pct / 100 * maxScore * 10000).roundToDouble() / 10000;

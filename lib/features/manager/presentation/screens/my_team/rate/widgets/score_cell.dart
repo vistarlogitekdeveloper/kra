@@ -106,6 +106,16 @@ class _ScoreCellState extends State<ScoreCell> {
       widget.onScoreChanged(null);
       return;
     }
+    // The employee's self rating is the manager's ceiling — the server
+    // refuses anything above it, so say so here instead of letting the
+    // value reach auto-save.
+    final self = widget.cell.selfRating;
+    if (self != null && parsed > self + 1e-6) {
+      setState(() => _error =
+          AppStrings.managerRateAboveSelf(EmployeeFormatters.score(self)));
+      widget.onScoreChanged(null);
+      return;
+    }
     setState(() => _error = null);
     widget.onScoreChanged(parsed);
   }
@@ -197,7 +207,11 @@ class _ScoreCellState extends State<ScoreCell> {
         field,
         if (!disabled) ...[
           const SizedBox(height: 6),
-          _FastValuesRow(maxScore: widget.maxScore, onPick: _fastSet),
+          _FastValuesRow(
+            maxScore: widget.maxScore,
+            ceiling: widget.cell.selfRating,
+            onPick: _fastSet,
+          ),
         ],
         const SizedBox(height: 6),
         SelfRatingChip(
@@ -220,8 +234,16 @@ class _ScoreCellState extends State<ScoreCell> {
 /// "10" for the standard 10-point scale; scales with maxScore).
 class _FastValuesRow extends StatelessWidget {
   final double maxScore;
+
+  /// The employee's self rating, when there is one: chips above it are
+  /// disabled (the server refuses a manager rating above self).
+  final double? ceiling;
   final ValueChanged<double> onPick;
-  const _FastValuesRow({required this.maxScore, required this.onPick});
+  const _FastValuesRow({
+    required this.maxScore,
+    required this.ceiling,
+    required this.onPick,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +259,9 @@ class _FastValuesRow extends StatelessWidget {
           Expanded(
             child: _FastChip(
               label: EmployeeFormatters.score(values[i]),
-              onTap: () => onPick(values[i]),
+              onTap: ceiling != null && values[i] > ceiling! + 1e-6
+                  ? null
+                  : () => onPick(values[i]),
             ),
           ),
           if (i != values.length - 1) const SizedBox(width: 4),
@@ -249,13 +273,18 @@ class _FastValuesRow extends StatelessWidget {
 
 class _FastChip extends StatelessWidget {
   final String label;
-  final VoidCallback onTap;
+
+  /// Null disables the chip (shown dimmed).
+  final VoidCallback? onTap;
   const _FastChip({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onTap != null;
     return Material(
-      color: AppColors.primaryPurpleSurface,
+      color: enabled
+          ? AppColors.primaryPurpleSurface
+          : AppColors.divider.withValues(alpha: 0.35),
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
@@ -265,10 +294,10 @@ class _FastChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: AppColors.primaryPurple,
+              color: enabled ? AppColors.primaryPurple : AppColors.textMuted,
               letterSpacing: 0.2,
             ),
           ),

@@ -1624,6 +1624,13 @@ class AppStrings {
       'Submit opens $date, once $lastMonth closes. Your ratings are saved '
       'as you go.';
   static const String managerRateReadOnlyAuto = 'Auto';
+
+  /// The manager's rating may not exceed the employee's own (the server
+  /// refuses it too). Shown inline under the My Team score cell.
+  static String managerRateAboveSelf(String self) =>
+      "Can't be above the employee's self rating ($self)";
+  static const String managerRateSelfNa =
+      'The employee marked this N/A; leave it blank';
   static const String managerRateOutOfRange =
       'Score must be between 0 and the item\'s maximum.';
   static const String managerRateIncompleteScores =
