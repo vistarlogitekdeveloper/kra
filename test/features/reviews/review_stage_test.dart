@@ -63,10 +63,11 @@ void main() {
           containsAll([UserRole.hr, UserRole.hrAdmin]));
       expect(ReviewStage.accountHrRating.actorRoles,
           isNot(contains(UserRole.finance)));
-      // Finance is the third Review rater — and HR_ADMIN holds that Accounts
-      // seat too, since one UserRole can't say "HR Admin AND Accounts".
+      // Finance is the third Review rater, FINANCE only — the server's
+      // ACTOR_ROLES.FINANCE_RATING refuses a plain HR_ADMIN.
+      expect(ReviewStage.financeRating.actorRoles, contains(UserRole.finance));
       expect(ReviewStage.financeRating.actorRoles,
-          containsAll([UserRole.finance, UserRole.hrAdmin]));
+          isNot(contains(UserRole.hrAdmin)));
       // Payout is Accounts + HR admin (+ super admin), matching the server's
       // ACTOR_ROLES.INCENTIVE_PAYOUT. Plain HR is review-only and is refused
       // there, so listing it here only bought a button that 403s.

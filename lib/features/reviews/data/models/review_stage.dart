@@ -185,14 +185,12 @@ enum ReviewStage {
         // The HR rater in the Review cycle.
         return const {UserRole.hr, UserRole.hrAdmin, UserRole.superAdmin};
       case ReviewStage.financeRating:
-        // The Finance / Accounts rater in the Review cycle. HR_ADMIN holds this
-        // seat too: the commercial/HR-admin post covers Accounts rating as well,
-        // and a single [UserRole] can't express "HR Admin AND Accounts".
-        return const {
-          UserRole.finance,
-          UserRole.hrAdmin,
-          UserRole.superAdmin,
-        };
+        // The Finance / Accounts rater in the Review cycle. Finance only: the
+        // server's ACTOR_ROLES.FINANCE_RATING is ['FINANCE'] (plus extra roles),
+        // so offering these cells to a plain HR_ADMIN only produced a 403. An
+        // HR admin who also does Accounts gets FINANCE as an extra role, which
+        // [User.effectiveRoles] counts.
+        return const {UserRole.finance, UserRole.superAdmin};
       case ReviewStage.managementReview:
         // The management tier signs off (approve, or override per KRA on
         // rework) — the last gate before the incentive is paid, so it aims NOT
