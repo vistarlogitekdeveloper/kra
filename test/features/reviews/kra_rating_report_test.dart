@@ -39,7 +39,8 @@ Employee _emp(String id, String name, {bool active = true}) => Employee(
 
 void main() {
   group('the request', () {
-    test('months sorted as YYYY-MM, ratings in pipeline order, all = no ids', () {
+    test('months sorted as YYYY-MM, ratings in pipeline order, all = no ids',
+        () {
       final json = RatingReportRequest(
         months: [DateTime(2026, 9), DateTime(2026, 7)],
         employeeIds: null,
@@ -76,11 +77,13 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           ratingReportRepositoryProvider.overrideWithValue(repo),
-          ratingReportEmployeesProvider.overrideWith((ref, includeInactive) async => [
-                _emp('1', 'Kisan Bhosale'),
-                _emp('2', 'Ganga Jha'),
-                if (includeInactive) _emp('3', 'Left Company', active: false),
-              ]),
+          ratingReportEmployeesProvider
+              .overrideWith((ref, includeInactive) async => [
+                    _emp('1', 'Kisan Bhosale'),
+                    _emp('2', 'Ganga Jha'),
+                    if (includeInactive)
+                      _emp('3', 'Left Company', active: false),
+                  ]),
         ],
         child: const MaterialApp(home: KraRatingReportScreen()),
       ));
@@ -107,7 +110,13 @@ void main() {
     testWidgets('no rating chosen blocks the download, with the reason',
         (tester) async {
       await pump(tester);
-      for (final label in ['Self rating', 'Manager rating', 'HR rating', 'Accounts rating', 'Management rating']) {
+      for (final label in [
+        'Self rating',
+        'Manager rating',
+        'HR rating',
+        'Accounts rating',
+        'Management rating'
+      ]) {
         await tester.tap(find.text(label));
       }
       await tester.pumpAndSettle();
@@ -124,7 +133,10 @@ void main() {
       await tester.tap(find.text('Choose employees'));
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(download()).onPressed, isNull);
-      expect(find.text('Choose at least one employee, or switch to All employees.'), findsOneWidget);
+      expect(
+          find.text(
+              'Choose at least one employee, or switch to All employees.'),
+          findsOneWidget);
 
       await tester.tap(find.text('Ganga Jha'));
       await tester.tap(find.text('PDF'));
@@ -145,7 +157,8 @@ void main() {
       await tester.tap(find.text('Include deactivated'));
       await tester.pumpAndSettle();
       expect(find.text('Left Company'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('ratingReportSearch')), 'VLPL3');
+      await tester.enterText(
+          find.byKey(const Key('ratingReportSearch')), 'VLPL3');
       await tester.pumpAndSettle();
       expect(find.text('Kisan Bhosale'), findsNothing);
       await tester.tap(find.text('Select all shown'));
@@ -171,7 +184,8 @@ void main() {
       final months = repo.requests.single.months;
       final now = DateTime(DateTime.now().year, DateTime.now().month);
       expect(months, isNotEmpty);
-      expect(months.every((m) => !m.isAfter(now)), isTrue, reason: 'no future month');
+      expect(months.every((m) => !m.isAfter(now)), isTrue,
+          reason: 'no future month');
     });
   });
 }

@@ -519,8 +519,8 @@ void main() {
       final r = reviewAt(
         ReviewStage.reportingManagerRating,
         rows: [
-          rows[0]
-              .withStageScore(ReviewStage.selfRating, const RowScore(value: 10)),
+          rows[0].withStageScore(
+              ReviewStage.selfRating, const RowScore(value: 10)),
         ],
       );
       expect(r.finalScorePct, 0);
@@ -530,10 +530,12 @@ void main() {
       // A rated 100 by management (weight 60), B not rated (weight 40):
       // 60, not 100.
       final r = reviewAt(ReviewStage.managementReview, rows: [
-        const MonthlyKraRow(id: 'a', name: 'A', weightagePercent: 60, maxScore: 10)
+        const MonthlyKraRow(
+                id: 'a', name: 'A', weightagePercent: 60, maxScore: 10)
             .withStageScore(
                 ReviewStage.managementReview, const RowScore(value: 10)),
-        const MonthlyKraRow(id: 'b', name: 'B', weightagePercent: 40, maxScore: 10)
+        const MonthlyKraRow(
+                id: 'b', name: 'B', weightagePercent: 40, maxScore: 10)
             .withStageScore(ReviewStage.selfRating, const RowScore(value: 10)),
       ]);
       expect(r.finalPctForRow(r.rows[1]), 0);
@@ -542,10 +544,12 @@ void main() {
 
     test('a management N/A takes the KRA out of the total', () {
       final r = reviewAt(ReviewStage.managementReview, rows: [
-        const MonthlyKraRow(id: 'a', name: 'A', weightagePercent: 60, maxScore: 10)
+        const MonthlyKraRow(
+                id: 'a', name: 'A', weightagePercent: 60, maxScore: 10)
             .withStageScore(
                 ReviewStage.managementReview, const RowScore(value: 10)),
-        const MonthlyKraRow(id: 'b', name: 'B', weightagePercent: 40, maxScore: 10)
+        const MonthlyKraRow(
+                id: 'b', name: 'B', weightagePercent: 40, maxScore: 10)
             .withStageScore(
                 ReviewStage.managementReview, const RowScore(value: null)),
       ]);
@@ -559,11 +563,15 @@ void main() {
       // only the employee's 100% self rating. Those months are 0, so the
       // quarter is (90 + 0 + 0) / 3 = 30 — not 97.
       final w = [20, 20, 20, 15, 15, 10];
-      MonthlyReview month(int? mgmt) => reviewAt(ReviewStage.managementReview, rows: [
+      MonthlyReview month(int? mgmt) =>
+          reviewAt(ReviewStage.managementReview, rows: [
             for (var k = 0; k < w.length; k++)
               () {
                 var row = MonthlyKraRow(
-                        id: 'r$k', name: 'K$k', weightagePercent: w[k].toDouble(), maxScore: 100)
+                        id: 'r$k',
+                        name: 'K$k',
+                        weightagePercent: w[k].toDouble(),
+                        maxScore: 100)
                     .withStageScore(
                         ReviewStage.selfRating, const RowScore(value: 100));
                 if (mgmt != null) {

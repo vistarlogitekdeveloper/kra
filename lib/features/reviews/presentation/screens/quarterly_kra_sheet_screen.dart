@@ -820,7 +820,8 @@ class _QuarterlyKraSheetScreenState
       if (review == null) continue;
       final month = review.period.shortLabel;
       if (review.selfRatingReturned) {
-        notReady.add('$month: sent back to the employee — waiting for their resubmission');
+        notReady.add(
+            '$month: sent back to the employee — waiting for their resubmission');
         continue;
       }
       final missing = [
@@ -1373,8 +1374,8 @@ class _QuarterlyKraSheetScreenState
             // explains the review-state blockers itself.
             onMarkQuarterPaid: scope != null &&
                     !ownSheet &&
-                    canActOnStage(ReviewStage.incentivePayout,
-                        scope.reviewFlow, scope.effectiveRoles)
+                    canActOnStage(ReviewStage.incentivePayout, scope.reviewFlow,
+                        scope.effectiveRoles)
                 ? () => _markQuarterPaid(mappedReviews)
                 : null,
           );
@@ -4135,8 +4136,7 @@ class _QuarterPayoutAction extends StatelessWidget {
     if (quarter.allPaid) {
       return const Row(
         children: [
-          Icon(Icons.check_circle_rounded,
-              size: 18, color: AppColors.success),
+          Icon(Icons.check_circle_rounded, size: 18, color: AppColors.success),
           SizedBox(width: 8),
           Text(
             AppStrings.quarterPayoutPaidBadge,
