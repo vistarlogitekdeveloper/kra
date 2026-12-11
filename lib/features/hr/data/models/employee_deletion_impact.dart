@@ -79,7 +79,8 @@ class EmployeeDeletionImpact {
       opsFeedsEntered: count('opsFeedsEntered'),
       opsScopesAssigned: count('opsScopesAssigned'),
       subordinates: count('subordinates'),
-      marksOnOthersKept: JsonParse.parseBool(removes['marksOnOthersKept']) ?? false,
+      marksOnOthersKept:
+          JsonParse.parseBool(removes['marksOnOthersKept']) ?? false,
     );
   }
 

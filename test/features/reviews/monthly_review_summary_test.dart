@@ -119,7 +119,8 @@ void main() {
     // June 2026 fixtures; signed off on 14 July.
     final locked = DateTime.utc(2026, 7, 14, 10);
 
-    test('Accounts can mark paid once the month is over and management signed it off',
+    test(
+        'Accounts can mark paid once the month is over and management signed it off',
         () {
       final s = summary(
         stage: ReviewStage.managementReview,
@@ -137,7 +138,8 @@ void main() {
       expect(s.markPaidBlockerFor(UserRole.hr), MarkPaidBlocker.notPayoutRole);
     });
 
-    test('not markable without management Save & Lock, even with a management score',
+    test(
+        'not markable without management Save & Lock, even with a management score',
         () {
       // One management score is enough for "management review done"; it is
       // not enough to pay. A July review was paid that way, on 27 July.
@@ -156,8 +158,14 @@ void main() {
         managementLockedAt: locked,
       );
       // June ends at 1 July 00:00 IST = 30 June 18:30 UTC.
-      expect(s.canMarkPaidBy(UserRole.finance, now: DateTime.utc(2026, 6, 30, 18, 29)), isFalse);
-      expect(s.canMarkPaidBy(UserRole.finance, now: DateTime.utc(2026, 6, 30, 18, 31)), isTrue);
+      expect(
+          s.canMarkPaidBy(UserRole.finance,
+              now: DateTime.utc(2026, 6, 30, 18, 29)),
+          isFalse);
+      expect(
+          s.canMarkPaidBy(UserRole.finance,
+              now: DateTime.utc(2026, 6, 30, 18, 31)),
+          isTrue);
     });
 
     test('nobody marks their own review paid', () {
@@ -173,15 +181,27 @@ void main() {
 
     test('the lock is read from the list payload', () {
       final s = MonthlyReviewSummary.fromJson({
-        'id': 'r1', 'employeeId': 'e1', 'employeeName': 'A', 'employeeCode': 'C',
-        'year': 2026, 'month': 6, 'currentStage': 'MANAGEMENT_REVIEW',
-        'currentStageStatus': 'SUBMITTED', 'managementLockedAt': '2026-07-14T10:00:00.000Z',
+        'id': 'r1',
+        'employeeId': 'e1',
+        'employeeName': 'A',
+        'employeeCode': 'C',
+        'year': 2026,
+        'month': 6,
+        'currentStage': 'MANAGEMENT_REVIEW',
+        'currentStageStatus': 'SUBMITTED',
+        'managementLockedAt': '2026-07-14T10:00:00.000Z',
       });
       expect(s.managementLockedAt, DateTime.utc(2026, 7, 14, 10));
       final unlocked = MonthlyReviewSummary.fromJson({
-        'id': 'r1', 'employeeId': 'e1', 'employeeName': 'A', 'employeeCode': 'C',
-        'year': 2026, 'month': 6, 'currentStage': 'MANAGEMENT_REVIEW',
-        'currentStageStatus': 'SUBMITTED', 'managementLockedAt': null,
+        'id': 'r1',
+        'employeeId': 'e1',
+        'employeeName': 'A',
+        'employeeCode': 'C',
+        'year': 2026,
+        'month': 6,
+        'currentStage': 'MANAGEMENT_REVIEW',
+        'currentStageStatus': 'SUBMITTED',
+        'managementLockedAt': null,
       });
       expect(unlocked.managementLockedAt, isNull);
     });
