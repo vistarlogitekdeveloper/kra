@@ -37,8 +37,14 @@ void main() {
 
   // On the device's own calendar, so the notice's date reads the same in
   // every timezone the suite runs in.
-  final oct31 = DateTime(2026, 10, 31, 23, 59, 59, 999);
-  final oct20 = DateTime(2026, 10, 20, 23, 59, 59, 999);
+  // End of the day IN INDIA: the sheet shows a window's closing date on the
+  // IST calendar (RatingWindow.toIst). Built on the device's own calendar,
+  // these read as the NEXT day on a UTC machine (CI), since 23:59 UTC is
+  // 05:29 IST the day after.
+  final oct31 =
+      ist(2026, 10, 31, 23).add(const Duration(minutes: 59, seconds: 59));
+  final oct20 =
+      ist(2026, 10, 20, 23).add(const Duration(minutes: 59, seconds: 59));
 
   final rating = ReviewStage.values.where((s) => s.isRatingStage).toList();
 

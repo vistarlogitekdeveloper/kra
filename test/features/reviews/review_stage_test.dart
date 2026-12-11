@@ -20,7 +20,6 @@ void main() {
       expect(ReviewStage.completed.isTerminal, isTrue);
     });
 
-
     test('self, the three Review raters and management are rating stages', () {
       expect(ReviewStage.selfRating.isRatingStage, isTrue);
       expect(ReviewStage.reportingManagerRating.isRatingStage, isTrue);

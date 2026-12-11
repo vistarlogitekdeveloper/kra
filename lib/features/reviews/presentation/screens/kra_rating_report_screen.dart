@@ -23,8 +23,18 @@ class KraRatingReportScreen extends ConsumerStatefulWidget {
 }
 
 const _monthShort = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// The financial year (April to March) a month belongs to, by its start year.
@@ -97,7 +107,8 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
         mime: file.mime,
       );
       _snack(ok
-          ? AppStrings.ratingReportDone(file.fileName, file.employees, file.reviews)
+          ? AppStrings.ratingReportDone(
+              file.fileName, file.employees, file.reviews)
           : AppStrings.perfIncentiveExportUnsupported);
     } on ApiError catch (e) {
       _snack(e.statusCode == 404
@@ -167,7 +178,8 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
                 const SizedBox(height: 8),
                 Text(blocker,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.error)),
+                    style: const TextStyle(
+                        fontSize: 12.5, color: AppColors.error)),
               ],
             ],
           ),
@@ -249,7 +261,10 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
       ),
       error: (e, _) => Column(
         children: [
-          Text(e is ApiError ? e.message : AppStrings.ratingReportEmployeesFailed,
+          Text(
+              e is ApiError
+                  ? e.message
+                  : AppStrings.ratingReportEmployeesFailed,
               style: const TextStyle(color: AppColors.error)),
           TextButton(
             onPressed: () =>
@@ -417,8 +432,8 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
                 // A month that has not started has no reviews to report.
                 onSelected: _isFuture(m)
                     ? null
-                    : (v) => setState(
-                        () => v ? _months.add(m) : _months.remove(m)),
+                    : (v) =>
+                        setState(() => v ? _months.add(m) : _months.remove(m)),
               ),
           ],
         ),
@@ -428,7 +443,8 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
           children: [
             for (var q = 0; q < 4; q++)
               OutlinedButton(
-                onPressed: _isFuture(months[q * 3]) ? null : () => setQuarter(q),
+                onPressed:
+                    _isFuture(months[q * 3]) ? null : () => setQuarter(q),
                 child: Text('Q${q + 1}'),
               ),
             OutlinedButton(
@@ -440,8 +456,7 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
               child: const Text('Whole year'),
             ),
             TextButton(
-              onPressed:
-                  _months.isEmpty ? null : () => setState(_months.clear),
+              onPressed: _months.isEmpty ? null : () => setState(_months.clear),
               child: const Text('Clear'),
             ),
           ],
@@ -465,8 +480,10 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
 
   static const _stageLabels = {
     ReviewStage.selfRating: ('Self rating', 'The employee\'s own score'),
-    ReviewStage.reportingManagerRating:
-        ('Manager rating', 'The reporting manager\'s score'),
+    ReviewStage.reportingManagerRating: (
+      'Manager rating',
+      'The reporting manager\'s score'
+    ),
     ReviewStage.accountHrRating: ('HR rating', 'KRAs assigned to HR'),
     ReviewStage.financeRating: ('Accounts rating', 'KRAs assigned to Accounts'),
     ReviewStage.managementReview: (
@@ -487,8 +504,8 @@ class _KraRatingReportScreenState extends ConsumerState<KraRatingReportScreen> {
             value: _stages.contains(s),
             title: Text(_stageLabels[s]!.$1),
             subtitle: Text(_stageLabels[s]!.$2),
-            onChanged: (v) => setState(
-                () => v == true ? _stages.add(s) : _stages.remove(s)),
+            onChanged: (v) =>
+                setState(() => v == true ? _stages.add(s) : _stages.remove(s)),
           ),
         Align(
           alignment: Alignment.centerLeft,

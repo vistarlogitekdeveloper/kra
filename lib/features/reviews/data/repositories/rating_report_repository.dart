@@ -133,8 +133,8 @@ final ratingReportEmployeesProvider =
     } catch (e, st) {
       rethrowAsApiError(e, st);
     }
-    all.sort((a, b) =>
-        a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
+    all.sort(
+        (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()));
     return all;
   },
 );

@@ -584,7 +584,6 @@ class _PaidBadge extends StatelessWidget {
   }
 }
 
-
 class _DashboardSkeleton extends StatelessWidget {
   const _DashboardSkeleton();
 

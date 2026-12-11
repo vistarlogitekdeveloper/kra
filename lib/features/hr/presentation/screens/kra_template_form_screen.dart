@@ -139,17 +139,14 @@ class _KraTemplateFormScreenState extends ConsumerState<KraTemplateFormScreen> {
     });
   }
 
-  /// Reorder handler for [ReorderableListView.onReorder].
+  /// Reorder handler for [ReorderableListView.onReorderItem].
   ///
-  /// The `if (newIndex > oldIndex) newIndex -= 1` IS required. [onReorder]
-  /// reports `newIndex` as a slot in the list as it looked BEFORE the dragged
-  /// item was lifted out, so once we `removeAt(oldIndex)` every index above it
-  /// has shifted down by one. Dropping the correction moves the item one slot
-  /// too far on every downward drag. Every example in the Flutter SDK does the
-  /// same adjustment; there is no `onReorderItem` variant that avoids it.
+  /// `onReorderItem` reports `newIndex` already adjusted for the dragged item
+  /// being removed at `oldIndex`, so it is used as is. (The deprecated
+  /// `onReorder` reported the pre-removal slot and needed
+  /// `if (newIndex > oldIndex) newIndex -= 1`.)
   void _reorderItem(int oldIndex, int newIndex) {
     setState(() {
-      if (newIndex > oldIndex) newIndex -= 1;
       final movedItem = _items.removeAt(oldIndex);
       final movedCtrls = _itemControllers.removeAt(oldIndex);
       _items.insert(newIndex, movedItem);
@@ -430,7 +427,7 @@ class _KraTemplateFormScreenState extends ConsumerState<KraTemplateFormScreen> {
       shrinkWrap: true,
       buildDefaultDragHandles: false,
       physics: const NeverScrollableScrollPhysics(),
-      onReorder: _reorderItem,
+      onReorderItem: _reorderItem,
       children: [
         for (int i = 0; i < _items.length; i++)
           Padding(

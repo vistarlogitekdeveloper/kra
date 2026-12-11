@@ -444,8 +444,12 @@ class MonthlyReviewSummary {
 
   /// Whether the rated month is over (IST): it cannot be paid while running.
   bool monthEndedAt(DateTime now) {
-    final next = month == 12 ? DateTime.utc(year + 1, 1, 1) : DateTime.utc(year, month + 1, 1);
-    return !now.toUtc().isBefore(next.subtract(const Duration(hours: 5, minutes: 30)));
+    final next = month == 12
+        ? DateTime.utc(year + 1, 1, 1)
+        : DateTime.utc(year, month + 1, 1);
+    return !now
+        .toUtc()
+        .isBefore(next.subtract(const Duration(hours: 5, minutes: 30)));
   }
 
   /// Whether [role] may settle the incentive for THIS review right now: the
