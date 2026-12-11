@@ -31,7 +31,8 @@ void main() {
   });
 
   test('detached reports still count as touching others', () {
-    final i = EmployeeDeletionImpact.fromJson(impact(kept: true, subordinates: 2));
+    final i =
+        EmployeeDeletionImpact.fromJson(impact(kept: true, subordinates: 2));
     expect(i.touchesOthers, isTrue);
   });
 }

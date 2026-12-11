@@ -1243,6 +1243,7 @@ class AppStrings {
   static const String monthlyReviewApproved = 'Approved — sent to payout.';
   static const String monthlyReviewReturned =
       'Returned to the reporting manager.';
+
   /// Shown per month in the review lists once its quarter was settled.
   /// A read-out only: months are paid as a quarter, from the sheet's
   /// payout card, never one at a time.
@@ -1324,8 +1325,7 @@ class AppStrings {
   static const String ratingReportPdfHint =
       'Best for printing or sharing — one section per employee.';
   static const String ratingReportNeedMonth = 'Choose at least one month.';
-  static const String ratingReportTooManyMonths =
-      'Choose 24 months or fewer.';
+  static const String ratingReportTooManyMonths = 'Choose 24 months or fewer.';
   static const String ratingReportNeedRating = 'Choose at least one rating.';
   static const String ratingReportNeedEmployee =
       'Choose at least one employee, or switch to All employees.';
