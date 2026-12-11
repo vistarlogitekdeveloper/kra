@@ -57,8 +57,7 @@ void main() {
     await tester.tap(find.text('100%').last, warnIfMissed: false);
     await settle(tester);
     await tapVisible(tester, find.textContaining('Save ').last);
-    expect(h.repo.saves.single.rowScores['k1']!.value,
-        lessThanOrEqualTo(5.0));
+    expect(h.repo.saves.single.rowScores['k1']!.value, lessThanOrEqualTo(5.0));
     await drainSnackBars(tester);
   });
 

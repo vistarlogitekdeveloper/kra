@@ -172,7 +172,8 @@ void main() {
       final repo = _RefusingRateRepository(serverCeilingRefusal(serverText));
       final c = ProviderContainer(overrides: [
         managerRateRepositoryProvider.overrideWithValue(repo),
-        managerReviewDetailProvider('r1').overrideWith((ref) async => _detail()),
+        managerReviewDetailProvider('r1')
+            .overrideWith((ref) async => _detail()),
       ]);
       addTearDown(c.dispose);
       final sub = c.listen(managerRateProvider, (_, __) {});

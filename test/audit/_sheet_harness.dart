@@ -168,8 +168,8 @@ Future<SheetHandles> pumpSheet(
       authStateProvider.overrideWith((ref) => AuthNotifier(SignedOut())),
       currentReviewScopeProvider.overrideWithValue(scope),
       monthlyReviewRepositoryProvider.overrideWithValue(repo),
-      quarterlySheetProvider.overrideWith((ref, args) async =>
-          (months: auditMonths, reviews: reviews)),
+      quarterlySheetProvider.overrideWith(
+          (ref, args) async => (months: auditMonths, reviews: reviews)),
       // The month list behind the Reviews dashboard and the Performance
       // Incentive Sheet. Counted so a test can tell whether a save dropped it.
       monthlyReviewListProvider.overrideWith((ref, period) async {

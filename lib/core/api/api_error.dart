@@ -246,9 +246,7 @@ class ApiError implements Exception {
       return ApiError(
         type: ApiErrorType.validation,
         code: backendCode ?? 'VALIDATION_ERROR',
-        message: _codeMessages[backendCode] ??
-            backendMessage ??
-            _codeMessages['VALIDATION_ERROR']!,
+        message: _validationMessage(backendCode, backendMessage),
         technicalMessage: backendMessage,
         statusCode: status,
         fieldErrors: fieldErrors,
@@ -269,13 +267,39 @@ class ApiError implements Exception {
   /// `{ "fieldName": ["msg1", "msg2"], ... }`. Any non-conforming shape
   /// (string, list, missing) is dropped silently — this is a UX hint, not
   /// a contract — so a backend change can never break the error pipeline.
+  /// A 4xx's user-facing text. The server's own sentence is the useful
+  /// one ("Manager rating 8 cannot exceed the employee's self rating of
+  /// 5") — the generic VALIDATION_ERROR text used to replace it. Only a
+  /// schema failure ("Validation failed", details in fieldErrors) keeps
+  /// the friendly generic line.
+  static String _validationMessage(String? code, String? backendMessage) {
+    final generic =
+        code == null || code == 'VALIDATION_ERROR' || code == 'VAL_001';
+    final useful = backendMessage != null &&
+        backendMessage.trim().isNotEmpty &&
+        backendMessage.trim() != 'Validation failed';
+    if (generic && useful) return backendMessage;
+    return _codeMessages[code] ??
+        backendMessage ??
+        _codeMessages['VALIDATION_ERROR']!;
+  }
+
   static Map<String, List<String>> _parseFieldErrors(dynamic raw) {
     if (raw is! Map) return const {};
     final out = <String, List<String>>{};
     raw.forEach((key, value) {
       if (key is! String) return;
       if (value is List) {
-        final msgs = value.whereType<String>().toList();
+        // Strings, or per-row objects `{rowId, message}` (the KRA
+        // VAL_MANAGER_CEILING / VAL_SCORE_RANGE details) — keep the message
+        // so the banner says which KRA and which values.
+        final msgs = <String>[
+          for (final v in value)
+            if (v is String)
+              v
+            else if (v is Map && v['message'] is String)
+              v['message'] as String,
+        ];
         if (msgs.isNotEmpty) out[key] = msgs;
       } else if (value is String) {
         out[key] = [value];

@@ -436,12 +436,24 @@ class ManagerRateNotifier extends StateNotifier<ManagerRateState> {
         AppLog.e('manager.rate', 'auto-save failed', error: e, stackTrace: st);
         return true;
       }());
-      // Mark the cells dirty again so the next tick retries them.
-      _dirtyCellIds.addAll(dirtyIds);
-      _hasDirtyChangesSinceSave = true;
+      // A refusal (4xx, e.g. a rating above the employee's self rating)
+      // will not succeed on a retry — re-sending it every 5 seconds only
+      // repeats the error. Retry network / server failures only; a refused
+      // cell is sent again once the manager edits it.
+      final refused = e is ApiError &&
+          e.statusCode != null &&
+          e.statusCode! >= 400 &&
+          e.statusCode! < 500;
+      if (!refused) {
+        _dirtyCellIds.addAll(dirtyIds);
+        _hasDirtyChangesSinceSave = true;
+      }
       state = state.copyWith(
         isAutoSaving: false,
-        autoSaveError: AppStrings.errorGeneric,
+        // Say WHY — "Something went wrong" never told the manager the
+        // rating was above the employee's own.
+        autoSaveError:
+            e is ApiError ? e.combinedMessage : AppStrings.errorGeneric,
       );
     }
   }
