@@ -132,7 +132,8 @@ void main() {
     expect(row.payableIncentive, 0);
   });
 
-  test('the Management column shows the score that pays — 0 when only the Review is in',
+  test(
+      'the Management column shows the score that pays — 0 when only the Review is in',
       () {
     // The server sends managementReviewPct = the Review average (80) when
     // management has not rated, but the final score that pays is 0. The
@@ -141,11 +142,25 @@ void main() {
       srNo: 1,
       employeeId: 'emp1',
       months: [
-        month(m: 7, eligible: 2000, self: 100, management: 90, finalPct: 90,
+        month(
+            m: 7,
+            eligible: 2000,
+            self: 100,
+            management: 90,
+            finalPct: 90,
             stage: ReviewStage.completed),
-        month(m: 8, eligible: 2000, self: 100, finalPct: 0,
+        month(
+            m: 8,
+            eligible: 2000,
+            self: 100,
+            finalPct: 0,
             stage: ReviewStage.selfRating),
-        month(m: 9, eligible: 2000, self: 100, management: 80, finalPct: 0,
+        month(
+            m: 9,
+            eligible: 2000,
+            self: 100,
+            management: 80,
+            finalPct: 0,
             stage: ReviewStage.managementReview),
       ],
     );
