@@ -77,9 +77,7 @@ void main() {
 
     test(
         'BUG: the Performance Incentive Sheet shows 30,000 payable for the '
-        'same quarter the KRA sheet pays 29,000',
-        skip: true, // todo: batch 3 (money)
-        () {
+        'same quarter the KRA sheet pays 29,000', () {
       final pis = PerformanceIncentiveRow.build(
           srNo: 1, employeeId: 'emp1', months: summaries);
       expect(pis.payableIncentive, closeTo(sheetAmount, 0.01));
@@ -87,9 +85,7 @@ void main() {
 
     test(
         'BUG: the quarterly Review Dashboard shows 30,000 payable for the '
-        'same quarter the KRA sheet pays 29,000',
-        skip: true, // todo: batch 3 (money)
-        () {
+        'same quarter the KRA sheet pays 29,000', () {
       final q =
           QuarterlyReviewSummary.build(employeeId: 'emp1', months: summaries);
       expect(q.payableIncentive, closeTo(sheetAmount, 0.01));
