@@ -53,13 +53,23 @@ void main() {
       );
 
   group('the Accounts rater', () {
-    test('an HR-admin holds the Accounts seat, so the cell is editable', () {
-      // The case that would otherwise strand the KRA: Sagar is HR_ADMIN on the
-      // server (there is no "HR Admin AND Accounts" role), and FINANCE_RATING
-      // names hrAdmin as an actor.
+    test(
+        'a plain HR-admin is not offered the Accounts seat (the server refuses it)',
+        () {
       expect(
         canRateReviewStage(
             ReviewStage.financeRating, scopeOf(UserRole.hrAdmin), reviewWith()),
+        isFalse,
+      );
+    });
+
+    test('an HR-admin with FINANCE as an extra role holds the Accounts seat',
+        () {
+      // Sagar is HR_ADMIN; he rates the Accounts KRAs through an extra FINANCE
+      // role, which the server counts too (grantedRoles).
+      expect(
+        canRateReviewStage(ReviewStage.financeRating,
+            scopeOf(UserRole.hrAdmin, roles: {UserRole.finance}), reviewWith()),
         isTrue,
       );
     });

@@ -11,9 +11,7 @@ void main() {
   testWidgets(
       'BUG: a manager saves a KRA rating on the sheet, goes back to the '
       'Reviews dashboard, and still sees the old score (month list not '
-      'refreshed)',
-      skip: true, // todo: batch 4 (smaller items)
-      (tester) async {
+      'refreshed)', (tester) async {
     const manager =
         ReviewScope(userId: 'mgr1', userName: 'Manish', role: UserRole.manager);
     final h = await pumpSheet(tester, scope: manager, reviews: [

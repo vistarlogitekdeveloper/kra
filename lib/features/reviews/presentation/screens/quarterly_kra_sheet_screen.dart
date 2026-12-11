@@ -252,6 +252,10 @@ class _QuarterlyKraSheetScreenState
   // Still excludes the employee themselves and anyone else's manager.
   bool _canEditManager(MonthlyReview r, ReviewScope? scope) {
     if (scope == null || r.isComplete) return false;
+    // Never on your own review — whether you are mapped as your own manager
+    // or hold the seat by role (MANAGEMENT under an admin-only flow). The
+    // server refuses both.
+    if (r.employeeId == scope.userId) return false;
     final flow = scope.reviewFlow;
     if (!stageIsInFlow(ReviewStage.reportingManagerRating, flow)) return false;
     // Under a flow that has taken rating out of the reporting line, this seat
@@ -382,7 +386,9 @@ class _QuarterlyKraSheetScreenState
         },
       );
       // Refresh every quarterly-sheet query for this employee.
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
     } catch (e) {
       // A 409 means our copy of the review is stale — the month locked while
       // this sheet was open. Re-read it so the edit affordances disappear
@@ -392,7 +398,9 @@ class _QuarterlyKraSheetScreenState
       if (mounted &&
           e is ApiError &&
           (e.statusCode == 409 || e.isRatingClosed)) {
-        ref.invalidate(quarterlySheetProvider);
+        // Every review cache: the dashboard and incentive sheet
+        // (keep-alive) showed the old score until a pull-to-refresh.
+        invalidateReviewCaches(ref);
       }
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -428,7 +436,11 @@ class _QuarterlyKraSheetScreenState
     if (e is! ApiError || !e.isRatingClosed) return false;
     // `ref` throws once the sheet is gone, and there is nothing left to
     // refresh; the next sheet opened reads the server afresh anyway.
-    if (mounted) ref.invalidate(quarterlySheetProvider);
+    if (mounted) {
+      // Every review cache: the dashboard and incentive sheet (keep-alive)
+      // showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
+    }
     return true;
   }
 
@@ -553,7 +565,9 @@ class _QuarterlyKraSheetScreenState
           actorName: scope.userName,
         ),
       );
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
       // The manager's team list badges review state from the summary.
       ref.invalidate(monthlyReviewListProvider);
       if (!mounted) return;
@@ -658,7 +672,9 @@ class _QuarterlyKraSheetScreenState
           actorName: scope.userName,
         );
       }
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
       // The home card and the manager's list both read the summary, so drop the
       // cached lists as well or the submitted state won't show there.
       ref.invalidate(monthlyReviewListProvider);
@@ -789,7 +805,9 @@ class _QuarterlyKraSheetScreenState
           actorName: scope.userName,
         );
       }
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
       // The manager's list badges this from the summary flag, so drop it too.
       ref.invalidate(monthlyReviewListProvider);
       if (mounted) {
@@ -959,7 +977,9 @@ class _QuarterlyKraSheetScreenState
         // is settled to them until it's explicitly reopened.
         await repo.lockManagement(review.id);
       }
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text(
@@ -1013,7 +1033,9 @@ class _QuarterlyKraSheetScreenState
             actorId: scope.userId,
             actorName: scope.userName,
           );
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
       // The review lists badge payout state from the summary.
       ref.invalidate(monthlyReviewListProvider);
       if (mounted) {
@@ -1085,7 +1107,9 @@ class _QuarterlyKraSheetScreenState
       for (final review in chosen) {
         await repo.unlockManagement(review.id);
       }
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
       if (mounted) {
         final months = chosen.map((r) => r.period.shortLabel).join(', ');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1241,7 +1265,9 @@ class _QuarterlyKraSheetScreenState
       } else {
         _proofFiles.remove(key);
       }
-      ref.invalidate(quarterlySheetProvider);
+      // Every review cache: the dashboard and incentive sheet
+      // (keep-alive) showed the old score until a pull-to-refresh.
+      invalidateReviewCaches(ref);
     } catch (e) {
       _refreshIfRatingClosed(e);
       if (mounted) {

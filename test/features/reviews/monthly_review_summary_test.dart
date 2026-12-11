@@ -621,11 +621,10 @@ void main() {
           UserRole.hrAdmin,
           UserRole.superAdmin,
         },
-        // HR_ADMIN holds the Accounts seat too — one UserRole can't say
-        // "HR Admin AND Accounts", and that post covers both.
+        // Finance only, as the server's ACTOR_ROLES.FINANCE_RATING (an HR
+        // admin who also does Accounts holds FINANCE as an extra role).
         ReviewStage.financeRating: {
           UserRole.finance,
-          UserRole.hrAdmin,
           UserRole.superAdmin,
         },
         // Management approval/override. MANAGEMENT is the intended holder;
