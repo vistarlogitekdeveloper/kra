@@ -55,6 +55,10 @@ class AuthInterceptor extends Interceptor {
           options.headers['Authorization'] = 'Bearer $token';
         }
       }
+    } on DioException catch (e) {
+      // The renewal got no answer. The session stays, and this request fails
+      // like any other without a network: it is not sent without a token.
+      return handler.reject(e.copyWith(requestOptions: options));
     } catch (e, st) {
       // CRITICAL: this interceptor is `async`, so anything that throws here
       // (e.g. a secure-storage decrypt error) would escape WITHOUT calling

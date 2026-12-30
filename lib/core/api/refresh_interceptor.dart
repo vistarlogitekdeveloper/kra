@@ -35,6 +35,10 @@ class ForcedLogoutBus {
 ///       TOKEN_INVALID        → forced logout, no retry
 ///       REFRESH_TOKEN_REUSE  → forced logout, no retry
 ///       refresh itself 401   → forced logout, no retry
+/// 4. **A renewal the server did not answer is not a sign-out.** No network, a
+///    5xx during a deploy or the page of a Wi-Fi portal says nothing about the
+///    session: it is kept, the request fails as an ordinary network error, and
+///    the next one tries the renewal again.
 class RefreshInterceptor extends Interceptor {
   final Dio _mainDio;
   final SecureStorageService _storage;
@@ -60,24 +64,23 @@ class RefreshInterceptor extends Interceptor {
   /// Concurrent callers share the in-flight refresh via [_refreshFuture],
   /// so a burst of N requests after expiry triggers exactly one refresh.
   ///
-  /// Returns `false` when the session is gone (proactive refresh failed
+  /// Returns `false` when the session is gone (proactive refresh was refused
   /// AND we just forced logout). The caller — `AuthInterceptor` — uses
   /// this signal to abort the outgoing request so a parade of 401s
   /// doesn't pile up while go_router redirects to `/login`. Returns
   /// `true` otherwise (token is fresh OR was successfully rotated).
+  /// Throws a [DioException] when the server did not answer.
   Future<bool> ensureFreshAccessToken() async {
     final expiry = await _storage.readAccessTokenExpiry();
     if (expiry == null) return true; // unknown → let the reactive flow decide
     final freshUntil = expiry.subtract(const Duration(seconds: 30));
     if (DateTime.now().isBefore(freshUntil)) return true;
-    final ok = await (_refreshFuture ??= _doRefresh());
-    _refreshFuture = null;
-    if (ok) return true;
+    if (await _refreshOnce()) return true;
     // Refresh token itself is gone — boot the user to login now so we
     // don't burn one visible 401 per concurrent request.
     if (kDebugMode) {
       debugPrint(
-        'RefreshInterceptor: proactive refresh failed — forcing logout',
+        'RefreshInterceptor: proactive refresh refused — forcing logout',
       );
     }
     await _forceLogout();
@@ -119,11 +122,13 @@ class RefreshInterceptor extends Interceptor {
     }
 
     // ── Mutex: share one in-flight refresh across concurrent callers ──
-    final refreshOk = await (_refreshFuture ??= _doRefresh());
-    // Clear the future ONLY if we own it; otherwise another caller did.
-    // The first caller to finish will see _refreshFuture non-null with a
-    // completed future — clearing it on every path is safe.
-    _refreshFuture = null;
+    final bool refreshOk;
+    try {
+      refreshOk = await _refreshOnce();
+    } on DioException catch (e) {
+      // Not `err`: a screen would show its 401 as "Your session has ended".
+      return handler.next(e.copyWith(requestOptions: err.requestOptions));
+    }
 
     if (!refreshOk) {
       await _forceLogout();
@@ -153,8 +158,15 @@ class RefreshInterceptor extends Interceptor {
     }
   }
 
+  /// Cleared by the refresh itself, not by those who wait for it: one of them
+  /// could clear a newer one, and two at a time spend the same refresh token,
+  /// which the server takes for theft.
+  Future<bool> _refreshOnce() =>
+      _refreshFuture ??= _doRefresh().whenComplete(() => _refreshFuture = null);
+
   /// Performs a refresh against /auth/refresh using a SEPARATE Dio.
-  /// Returns true on success, false on any failure.
+  /// Returns true on success and false when the server refused it. Throws a
+  /// [DioException] when there was no answer, or one that is not the API's.
   Future<bool> _doRefresh() async {
     try {
       final refreshToken = await _storage.readRefreshToken();
@@ -171,7 +183,7 @@ class RefreshInterceptor extends Interceptor {
           contentType: 'application/json',
           responseType: ResponseType.json,
         ),
-      );
+      )..httpClientAdapter = _mainDio.httpClientAdapter;
 
       final response = await plainDio.post(
         ApiConstants.authRefresh,
@@ -179,17 +191,17 @@ class RefreshInterceptor extends Interceptor {
       );
 
       final body = response.data;
-      if (body is! Map) return false;
-      if (body[ApiConstants.envelopeSuccess] != true) return false;
-
-      final data = body[ApiConstants.envelopeData];
-      if (data is! Map) return false;
-
-      final accessToken = data['accessToken'] as String?;
-      final newRefreshToken = data['refreshToken'] as String?;
+      final data = body is Map && body[ApiConstants.envelopeSuccess] == true
+          ? body[ApiConstants.envelopeData]
+          : null;
+      final accessToken = data is Map ? data['accessToken'] : null;
+      final newRefreshToken = data is Map ? data['refreshToken'] : null;
+      if (data is! Map ||
+          accessToken is! String ||
+          newRefreshToken is! String) {
+        throw _noAnswer(response.requestOptions);
+      }
       final expiresIn = (data['expiresIn'] as num?)?.toInt() ?? 900;
-
-      if (accessToken == null || newRefreshToken == null) return false;
 
       await _storage.writeAuthBundle(
         accessToken: accessToken,
@@ -198,18 +210,34 @@ class RefreshInterceptor extends Interceptor {
       );
       return true;
     } on DioException catch (e) {
-      // Refresh itself returned 401 / network failure → can't recover.
       if (kDebugMode) {
         AppLog.w('auth.refresh', 'refresh failed (${e.type})');
       }
-      return false;
+      final status = e.response?.statusCode;
+      // The server refuses a dead refresh token, and a switched-off account,
+      // with a 401. The API always answers in JSON; a proxy's page does not.
+      if ((status == 401 || status == 403) && e.response?.data is Map) {
+        return false;
+      }
+      // These two have their own wording. Any other reply is not about what
+      // the user asked for, and must not read like it.
+      if (status != null && status < 500 && status != 429) {
+        throw _noAnswer(e.requestOptions);
+      }
+      rethrow;
     } catch (e) {
       if (kDebugMode) {
         AppLog.e('auth.refresh', 'refresh threw', error: e);
       }
-      return false;
+      throw _noAnswer(RequestOptions(path: ApiConstants.authRefresh));
     }
   }
+
+  static DioException _noAnswer(RequestOptions options) =>
+      DioException.connectionError(
+        requestOptions: options,
+        reason: 'the token renewal got no answer from the API',
+      );
 
   Future<void> _forceLogout() async {
     await _storage.clearAll();
