@@ -133,6 +133,18 @@ class _QuarterlyKraSheetScreenState
   ReviewPeriod? _anchor;
   bool _saving = false;
 
+  /// What saves were answered with, by review id: each stands in for the
+  /// loaded review it was saved on, until the sheet is loaded again.
+  final Map<String, ({MonthlyReview loaded, MonthlyReview saved})> _saved = {};
+
+  /// Scores the server has not answered yet, as the sheet shows them.
+  final Map<(String reviewId, String rowId, ReviewStage), RowScore>
+      _onTheirWay = {};
+
+  /// Completes once every score on its way is answered: true if all of them
+  /// were saved.
+  Future<bool> _saves = Future.value(true);
+
   /// Now, as the ratability gates see it. Read through a getter rather than
   /// captured in `initState` so a sheet left open across midnight — or across
   /// a month boundary, which is exactly when this rule changes — re-evaluates
@@ -152,6 +164,141 @@ class _QuarterlyKraSheetScreenState
     }
     return null;
   }
+
+  /// [loaded] as it is by now: with the answers of the saves since, and over
+  /// them the scores still on their way. An answer knows nothing of a score
+  /// typed after its request went out, so without those it would blank it.
+  MonthlyReview? _upToDate(MonthlyReview? loaded) {
+    if (loaded == null) return null;
+    final saved = _saved[loaded.id];
+    final review =
+        saved != null && identical(saved.loaded, loaded) ? saved.saved : loaded;
+    if (_onTheirWay.isEmpty) return review;
+    return review.copyWith(rows: [
+      for (final row in review.rows)
+        _onTheirWay.entries
+            .where((e) => e.key.$1 == review.id && e.key.$2 == row.id)
+            .fold(row, (r, e) => r.withStageScore(e.key.$3, e.value)),
+    ]);
+  }
+
+  /// Saves one score of [review]. The sheet shows it at once, and the answer
+  /// updates the sheet: nothing is downloaded again.
+  ///
+  /// Saves go out one after the other, so the last answer is the last word and
+  /// two edits of one KRA cannot overtake each other. All of them go out, also
+  /// when the sheet has been left meanwhile. True when it was saved.
+  Future<bool> _saveScore(
+    MonthlyReview review,
+    String rowId,
+    ReviewStage stage,
+    RowScore score,
+  ) {
+    final key = (review.id, rowId, stage);
+    final before = _currentScore(review, rowId, stage);
+    final shown = RowScore(
+      value: score.value,
+      remark: score.remark,
+      proofNote: score.proofNote,
+      // Not sent means kept (see [RowScore.proofFile]).
+      proofFileName: score.clearProofFile
+          ? null
+          : score.proofFile?.name ?? before?.proofFileName,
+      proofFileMime: score.clearProofFile
+          ? null
+          : score.proofFile?.mime ?? before?.proofFileMime,
+    );
+    final earlier = _onTheirWay.isEmpty ? Future.value(true) : _saves;
+    setState(() => _onTheirWay[key] = shown);
+    final sent = _send(key, score, shown, earlier);
+    _saves = Future.wait([earlier, sent]).then((all) => !all.contains(false));
+    return sent;
+  }
+
+  Future<bool> _send(
+    (String, String, ReviewStage) key,
+    RowScore score,
+    RowScore shown,
+    Future<void> earlier,
+  ) async {
+    // The sheet may be gone when the answer comes; these are not.
+    final repo = ref.read(monthlyReviewRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final sheet = _sheet;
+    await earlier;
+    try {
+      final saved = await repo
+          .saveStageScores(key.$1, key.$3, rowScores: {key.$2: score});
+      if (mounted) _keepAnswer(sheet, saved);
+      // The dashboard and incentive sheet (keep-alive) showed the old score
+      // until a pull-to-refresh.
+      invalidateReviewLists(container.invalidate);
+      return true;
+    } catch (e) {
+      // A 409 means our copy of the review is stale — the month locked while
+      // this sheet was open. Re-read it so the edit affordances disappear
+      // instead of inviting the same doomed save again. A rating-closed 403
+      // says the same of our copy of its windows: the deadline passed, or a
+      // super admin closed the stage, while the sheet was open.
+      if (e is ApiError && (e.statusCode == 409 || e.isRatingClosed)) {
+        invalidateReviewLists(container.invalidate);
+        container.invalidate(quarterlySheetProvider);
+      }
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(_saveErrorText(e))));
+      }
+      return false;
+    } finally {
+      // Not a later score of the same cell.
+      if (identical(_onTheirWay[key], shown)) _onTheirWay.remove(key);
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Puts the answer of a save in the place of the review [sheet] loaded.
+  void _keepAnswer(
+    AutoDisposeFutureProvider<QuarterlySheet> sheet,
+    MonthlyReview saved,
+  ) {
+    // Another quarter by now; this one is loaded afresh when it is opened.
+    if (sheet != _sheet) return;
+    final state = ref.read(sheet);
+    final loaded = state.valueOrNull?.reviews
+        .whereType<MonthlyReview>()
+        .where((r) => r.id == saved.id)
+        .firstOrNull;
+    if (loaded != null) {
+      _saved[saved.id] = (
+        loaded: loaded,
+        // Only the loaded one may know it (see getMonths).
+        saved: saved.projectLocation != null
+            ? saved
+            : saved.copyWith(projectLocation: loaded.projectLocation),
+      );
+    }
+    // Being read right now, perhaps from before this save.
+    if (state.isLoading) ref.invalidate(sheet);
+  }
+
+  /// [action] once the scores on their way are saved. If one is not, its
+  /// message is on the screen and the action does not go on without it.
+  Future<void> Function()? _afterSaves(Future<void> Function()? action) =>
+      action == null
+          ? null
+          : () async {
+              if (_onTheirWay.isNotEmpty && !await _saves) return;
+              if (mounted) await action();
+            };
+
+  /// The quarter on screen.
+  AutoDisposeFutureProvider<QuarterlySheet> get _sheet =>
+      quarterlySheetProvider((
+        employeeId: widget.employeeId ??
+            ref.read(currentReviewScopeProvider)?.userId ??
+            '',
+        anchor: _anchor!,
+      ));
 
   /// Ensures EVERY KRA row carries its single assigned reviewer, so scoring, the
   /// Review cell and the evidence slots all treat the KRA as owned by exactly
@@ -360,56 +507,30 @@ class _QuarterlyKraSheetScreenState
     );
     if (result == null || result < 0) return;
 
-    setState(() => _saving = true);
-    try {
-      // Rounded to the column's 4 decimals: pct / 100 x max in floating
-      // point turns 17% of 10 into 1.7000000000000002, which the server
-      // read as ABOVE a self score of 1.7. And never above the self score
-      // the slider was capped at.
-      var value = scoreFromPct(result, maxScore);
-      if (isCappedBySelf(stage)) {
-        final selfValue =
-            _currentScore(review, rowId, ReviewStage.selfRating)?.value;
-        if (selfValue != null && value > selfValue) value = selfValue;
-      }
-      // Preserve any Reason / Proof note already on this score — editing the
-      // number must not wipe the employee's justification.
-      final current = _currentScore(review, rowId, stage);
-      await ref.read(monthlyReviewRepositoryProvider).saveStageScores(
-        review.id,
-        stage,
-        rowScores: {
-          rowId: RowScore(
-            value: value,
-            remark: current?.remark,
-            proofNote: current?.proofNote,
-          ),
-        },
-      );
-      // Refresh every quarterly-sheet query for this employee.
-      // Every review cache: the dashboard and incentive sheet
-      // (keep-alive) showed the old score until a pull-to-refresh.
-      invalidateReviewCaches(ref);
-    } catch (e) {
-      // A 409 means our copy of the review is stale — the month locked while
-      // this sheet was open. Re-read it so the edit affordances disappear
-      // instead of inviting the same doomed save again. A rating-closed 403
-      // says the same of our copy of its windows: the deadline passed, or a
-      // super admin closed the stage, while the sheet was open.
-      if (mounted &&
-          e is ApiError &&
-          (e.statusCode == 409 || e.isRatingClosed)) {
-        // Every review cache: the dashboard and incentive sheet
-        // (keep-alive) showed the old score until a pull-to-refresh.
-        invalidateReviewCaches(ref);
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_saveErrorText(e))));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    // Rounded to the column's 4 decimals: pct / 100 x max in floating
+    // point turns 17% of 10 into 1.7000000000000002, which the server
+    // read as ABOVE a self score of 1.7. And never above the self score
+    // the slider was capped at.
+    var value = scoreFromPct(result, maxScore);
+    if (isCappedBySelf(stage)) {
+      final selfValue =
+          _currentScore(review, rowId, ReviewStage.selfRating)?.value;
+      if (selfValue != null && value > selfValue) value = selfValue;
     }
+    if (!mounted) return;
+    // Preserve any Reason / Proof note already on this score — editing the
+    // number must not wipe the employee's justification.
+    final current = _currentScore(review, rowId, stage);
+    await _saveScore(
+      review,
+      rowId,
+      stage,
+      RowScore(
+        value: value,
+        remark: current?.remark,
+        proofNote: current?.proofNote,
+      ),
+    );
   }
 
   /// User-facing text for a failed save.
@@ -1233,56 +1354,42 @@ class _QuarterlyKraSheetScreenState
         initialFile: initialFile,
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
 
-    setState(() => _saving = true);
-    try {
-      // Attachment tri-state — the dialog hands back the CURRENT selection:
-      //   * bytes present → the user picked a new file → upload (replace).
-      //   * record but no bytes → the stored file, untouched → send nothing so
-      //     the server PRESERVES it (never re-upload it just to save a reason).
-      //   * null → the user removed it → clear it server-side.
-      final picked = result.file;
-      final upload = picked?.bytes != null
-          ? ProofFileUpload(
-              name: picked!.name,
-              mime: _mimeFor(picked.name),
-              base64Data: base64Encode(picked.bytes!),
-            )
-          : null;
-      // Preserve this stage's existing score — the reason rides alongside it.
-      await ref.read(monthlyReviewRepositoryProvider).saveStageScores(
-        review.id,
-        stage,
-        rowScores: {
-          rowId: RowScore(
-            value: current?.value,
-            remark: result.reason.trim().isEmpty ? null : result.reason.trim(),
-            proofNote: null,
-            proofFile: upload,
-            clearProofFile: picked == null,
-          ),
-        },
-      );
-      // Local copy is just an optimistic echo; the server's proofFileName is
-      // the source of truth from the next fetch on (and is what OTHER viewers —
-      // the reporting manager, management — actually read).
-      if (picked != null) {
-        _proofFiles[key] = picked;
-      } else {
-        _proofFiles.remove(key);
-      }
-      // Every review cache: the dashboard and incentive sheet
-      // (keep-alive) showed the old score until a pull-to-refresh.
-      invalidateReviewCaches(ref);
-    } catch (e) {
-      _refreshIfRatingClosed(e);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_saveErrorText(e))));
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    // Attachment tri-state — the dialog hands back the CURRENT selection:
+    //   * bytes present → the user picked a new file → upload (replace).
+    //   * record but no bytes → the stored file, untouched → send nothing so
+    //     the server PRESERVES it (never re-upload it just to save a reason).
+    //   * null → the user removed it → clear it server-side.
+    final picked = result.file;
+    final upload = picked?.bytes != null
+        ? ProofFileUpload(
+            name: picked!.name,
+            mime: _mimeFor(picked.name),
+            base64Data: base64Encode(picked.bytes!),
+          )
+        : null;
+    // Preserve this stage's existing score — the reason rides alongside it.
+    final saved = await _saveScore(
+      review,
+      rowId,
+      stage,
+      RowScore(
+        value: current?.value,
+        remark: result.reason.trim().isEmpty ? null : result.reason.trim(),
+        proofNote: null,
+        proofFile: upload,
+        clearProofFile: picked == null,
+      ),
+    );
+    if (!saved) return;
+    // Local copy is just an optimistic echo; the server's proofFileName is
+    // the source of truth from the next fetch on (and is what OTHER viewers —
+    // the reporting manager, management — actually read).
+    if (picked != null) {
+      _proofFiles[key] = picked;
+    } else {
+      _proofFiles.remove(key);
     }
   }
 
@@ -1299,8 +1406,7 @@ class _QuarterlyKraSheetScreenState
       );
     }
 
-    final sheetAsync = ref.watch(
-        quarterlySheetProvider((employeeId: employeeId, anchor: _anchor!)));
+    final sheetAsync = ref.watch(_sheet);
     // Per-KRA reviewer assignment resolved from the template — fills in the
     // reviewer on any row that arrived without it, so the "assigned reviewer
     // only" rule holds even for rows the backend hasn't snapshotted it onto.
@@ -1324,7 +1430,7 @@ class _QuarterlyKraSheetScreenState
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
-        bottom: _saving
+        bottom: _saving || _onTheirWay.isNotEmpty
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(2),
                 child: LinearProgressIndicator(minHeight: 2),
@@ -1337,14 +1443,13 @@ class _QuarterlyKraSheetScreenState
           message: e is ApiError
               ? e.combinedMessage
               : 'Something went wrong. Please try again.',
-          onRetry: () => ref.invalidate(quarterlySheetProvider(
-              (employeeId: employeeId, anchor: _anchor!))),
+          onRetry: () => ref.invalidate(_sheet),
         ),
         data: (data) {
           final mappedReviews = [
             for (final r in data.reviews)
-              _applyReviewerMap(
-                  r, reviewerMap, scope?.reviewFlow ?? ReviewFlow.standard),
+              _applyReviewerMap(_upToDate(r), reviewerMap,
+                  scope?.reviewFlow ?? ReviewFlow.standard),
           ];
           // Not on your own sheet: the server refuses a lock, reopen or
           // management score on your own review, so the bar is not offered.
@@ -1392,35 +1497,38 @@ class _QuarterlyKraSheetScreenState
             // Lock only what is not locked yet: saving management scores on a
             // locked month is refused by the server, and that refusal used to
             // stop the whole quarter's lock at the first locked month.
-            onLockManagement: canSignOff
+            onLockManagement: _afterSaves(canSignOff
                 ? () => _lockManagementReview([
                       for (final r in signOff)
                         if (!r.isManagementLocked) r,
                     ])
-                : null,
+                : null),
             // Every month in view, not `signOff`: the picker has to be able to
             // name a locked month whose window has shut, which `signOff` has
             // already dropped.
-            onReopenManagement:
-                canSignOff ? () => _reopenManagement(mappedReviews) : null,
+            onReopenManagement: _afterSaves(
+                canSignOff ? () => _reopenManagement(mappedReviews) : null),
             // The reporting manager can hand a self-rating back when it looks
             // wrong. Null unless they actually have a month to return.
-            onSendBackForRework: _reworkAction(mappedReviews, scope),
+            onSendBackForRework:
+                _afterSaves(_reworkAction(mappedReviews, scope)),
             // The employee finalises their own rating; null for everyone else.
-            onSubmitSelfRating: _submitAction(mappedReviews, scope),
+            onSubmitSelfRating:
+                _afterSaves(_submitAction(mappedReviews, scope)),
             // The reporting manager's counterpart, scoped to their own KRAs.
-            onSubmitManagerReview: _managerSubmitAction(mappedReviews, scope),
+            onSubmitManagerReview:
+                _afterSaves(_managerSubmitAction(mappedReviews, scope)),
             // Accounts / HR admin settle the quarter here, where the amount
             // they are settling is on screen. Derived from the stage model
             // rather than a restated role list, and never on your own sheet —
             // the server refuses that too. Null hides the action; the card
             // explains the review-state blockers itself.
-            onMarkQuarterPaid: scope != null &&
+            onMarkQuarterPaid: _afterSaves(scope != null &&
                     !ownSheet &&
                     canActOnStage(ReviewStage.incentivePayout, scope.reviewFlow,
                         scope.effectiveRoles)
                 ? () => _markQuarterPaid(mappedReviews)
-                : null,
+                : null),
           );
         },
       ),
