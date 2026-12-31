@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../../core/api/api_error.dart';
 import '../../../../../../core/constants/app_colors.dart';
 import '../../../../../../core/constants/app_strings.dart';
 import '../../../../../../core/widgets/shimmer_box.dart';
@@ -46,7 +47,9 @@ class _MyKrasSummaryCardState extends ConsumerState<MyKrasSummaryCard> {
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
         child: assignmentAsync.when(
           loading: _buildLoading,
-          error: (e, _) => _buildError(e.toString()),
+          error: (e, _) => _buildError(
+            e is ApiError ? e.message : AppStrings.errorGeneric,
+          ),
           data: _buildLoaded,
         ),
       ),

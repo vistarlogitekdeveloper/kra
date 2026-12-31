@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/api/api_error.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/router/app_router.dart';
@@ -25,7 +26,10 @@ class LocationHeatmap extends ConsumerWidget {
     final async = ref.watch(hrLocationHeatmapProvider(cycleId));
     return async.when(
       loading: _buildLoading,
-      error: (e, _) => _buildError(e.toString(), ref),
+      error: (e, _) => _buildError(
+        e is ApiError ? e.message : AppStrings.errorGeneric,
+        ref,
+      ),
       data: (heatmap) => _buildData(context, heatmap),
     );
   }
