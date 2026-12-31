@@ -39,6 +39,8 @@ class ForcedLogoutBus {
 ///    5xx during a deploy or the page of a Wi-Fi portal says nothing about the
 ///    session: it is kept, the request fails as an ordinary network error, and
 ///    the next one tries the renewal again.
+/// 5. **Tabs share a session.** A refresh token renews once, so this tab first
+///    looks whether another one has renewed already and uses what it got.
 class RefreshInterceptor extends Interceptor {
   final Dio _mainDio;
   final SecureStorageService _storage;
@@ -73,8 +75,7 @@ class RefreshInterceptor extends Interceptor {
   Future<bool> ensureFreshAccessToken() async {
     final expiry = await _storage.readAccessTokenExpiry();
     if (expiry == null) return true; // unknown → let the reactive flow decide
-    final freshUntil = expiry.subtract(const Duration(seconds: 30));
-    if (DateTime.now().isBefore(freshUntil)) return true;
+    if (_isFresh(expiry)) return true;
     if (await _refreshOnce()) return true;
     // Refresh token itself is gone — boot the user to login now so we
     // don't burn one visible 401 per concurrent request.
@@ -164,10 +165,31 @@ class RefreshInterceptor extends Interceptor {
   Future<bool> _refreshOnce() =>
       _refreshFuture ??= _doRefresh().whenComplete(() => _refreshFuture = null);
 
+  static bool _isFresh(DateTime expiry) =>
+      DateTime.now().isBefore(expiry.subtract(const Duration(seconds: 30)));
+
+  /// A usable access token: the one another tab got meanwhile, or a new one.
+  /// Returns and throws like [_renew].
+  Future<bool> _doRefresh() async {
+    if (await _otherTabRenewed()) return true;
+    if (await _renew()) return true;
+    // Refused. The other tab may have been quicker by a moment, with the same
+    // refresh token: then its answer is in the storage by now.
+    return _otherTabRenewed();
+  }
+
+  /// Whether another tab has stored a newer session with time left on it. One
+  /// that has run out as well is taken over too, for its refresh token.
+  Future<bool> _otherTabRenewed() async {
+    if (!await _storage.adoptTokensOfOtherTab()) return false;
+    final expiry = await _storage.readAccessTokenExpiry();
+    return expiry != null && _isFresh(expiry);
+  }
+
   /// Performs a refresh against /auth/refresh using a SEPARATE Dio.
   /// Returns true on success and false when the server refused it. Throws a
   /// [DioException] when there was no answer, or one that is not the API's.
-  Future<bool> _doRefresh() async {
+  Future<bool> _renew() async {
     try {
       final refreshToken = await _storage.readRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) return false;
