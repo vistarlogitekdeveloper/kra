@@ -21,11 +21,14 @@ void main() {
   };
 
   for (final MapEntry(key: name, value: card) in cards.entries) {
-    testWidgets('$name shows the message, not the error object', (tester) async {
+    testWidgets('$name shows the message, not the error object',
+        (tester) async {
       await tester.pumpWidget(ProviderScope(
         overrides: [
-          myActiveAssignmentProvider('c1').overrideWith((ref) async => throw offline),
-          hrLocationHeatmapProvider('c1').overrideWith((ref) async => throw offline),
+          myActiveAssignmentProvider('c1')
+              .overrideWith((ref) async => throw offline),
+          hrLocationHeatmapProvider('c1')
+              .overrideWith((ref) async => throw offline),
         ],
         child: MaterialApp(home: Scaffold(body: card)),
       ));
