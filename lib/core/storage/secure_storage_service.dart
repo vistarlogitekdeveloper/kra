@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../api/jwt_claims.dart';
 import '../observability/app_logger.dart';
 
 /// Wraps `flutter_secure_storage` with typed helpers for the auth domain.
@@ -166,6 +167,33 @@ class SecureStorageService {
     await writeRefreshToken(refreshToken);
     await writeAccessTokenExpiry(expiry);
     if (userJson != null) await writeUserJson(userJson);
+  }
+
+  /// Takes over the tokens another tab of this browser has stored since this
+  /// one last read them, and says whether there were any. Tabs share the
+  /// storage, but each keeps its own copy in memory.
+  ///
+  /// Only for the same person acting in the same organisation: with anybody
+  /// else's tokens this tab would show their data under the wrong name.
+  Future<bool> adoptTokensOfOtherTab() async {
+    final mine = await readRefreshToken();
+    final refreshToken = await _readRaw(_kRefreshToken);
+    if (mine == null || refreshToken == null || refreshToken == mine) {
+      return false;
+    }
+    final accessToken = await _readRaw(_kAccessToken);
+    final theirs = JwtClaims.decode(accessToken);
+    final own = JwtClaims.decode(await readAccessToken());
+    if (theirs == null ||
+        own == null ||
+        theirs['sub'] != own['sub'] ||
+        theirs['organizationId'] != own['organizationId']) {
+      return false;
+    }
+    _cachedAccessToken = accessToken;
+    _cachedRefreshToken = refreshToken;
+    _cachedAccessTokenExpiry = null; // read again from the storage
+    return true;
   }
 
   /// Wipes the auth bundle (tokens + user). Safe to call even if some keys

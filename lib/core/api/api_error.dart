@@ -197,7 +197,7 @@ class ApiError implements Exception {
       return ApiError(
         type: ApiErrorType.rateLimited,
         code: backendCode ?? 'RATE_LIMITED',
-        message: _codeMessages['RATE_LIMITED']!,
+        message: _rateLimitedMessage(response),
         technicalMessage: backendMessage,
         statusCode: status,
         fieldErrors: fieldErrors,
@@ -261,6 +261,23 @@ class ApiError implements Exception {
       statusCode: status,
       fieldErrors: fieldErrors,
     );
+  }
+
+  /// How long to wait, from `error.details.retryAfterSeconds`, or from the
+  /// Retry-After header where it can be read (a browser hides it).
+  static String _rateLimitedMessage(Response<dynamic> response) {
+    final body = response.data;
+    final error = body is Map ? body[ApiConstants.envelopeError] : null;
+    final details =
+        error is Map ? error[ApiConstants.envelopeErrorDetails] : null;
+    final said = details is Map ? details['retryAfterSeconds'] : null;
+    final seconds = said is int
+        ? said
+        : int.tryParse(response.headers.value('retry-after') ?? '');
+    if (seconds == null || seconds <= 0) return _codeMessages['RATE_LIMITED']!;
+    final minutes = (seconds / 60).ceil();
+    return 'Too many attempts. Please try again in '
+        '$minutes ${minutes == 1 ? 'minute' : 'minutes'}.';
   }
 
   /// Normalises the `error.details` payload, which the backend sends as

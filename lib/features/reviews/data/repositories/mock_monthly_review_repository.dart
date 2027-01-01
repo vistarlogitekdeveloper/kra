@@ -13,7 +13,7 @@ import 'monthly_review_repository.dart';
 /// so every dashboard and stage screen is reachable without a network.
 ///
 /// Pass a fixed [now] in tests for deterministic periods.
-class MockMonthlyReviewRepository implements MonthlyReviewRepository {
+class MockMonthlyReviewRepository extends MonthlyReviewRepository {
   final Map<String, MonthlyReview> _byId = {};
   final DateTime _now;
 

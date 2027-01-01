@@ -16,8 +16,12 @@ import 'monthly_review_repository.dart';
 /// The server scopes the list by the caller's JWT (employee → own, manager
 /// → reports, HR/finance/admin → org) and reads the actor from the token,
 /// so the scope-id / actor params on the contract aren't sent from here.
-class ApiMonthlyReviewRepository implements MonthlyReviewRepository {
+class ApiMonthlyReviewRepository extends MonthlyReviewRepository {
   final Dio _dio;
+
+  /// False once the server has answered that it has no `/quarter` address.
+  bool _hasQuarter = true;
+
   ApiMonthlyReviewRepository({required Dio dio}) : _dio = dio;
 
   @override
@@ -60,6 +64,52 @@ class ApiMonthlyReviewRepository implements MonthlyReviewRepository {
     } catch (e, st) {
       rethrowAsApiError(e, st);
     }
+  }
+
+  /// In one request, where the server can; [months] are one quarter.
+  @override
+  Future<List<MonthlyReview?>> getMonths(
+    String employeeId,
+    List<ReviewPeriod> months, {
+    bool mine = false,
+    UserRole? scopeRole,
+  }) async {
+    if (_hasQuarter) {
+      try {
+        final response = await _dio.get(
+          ApiConstants.monthlyReviewsQuarter,
+          queryParameters: {
+            'employeeId': employeeId,
+            'year': months.first.year,
+            'month': months.first.month,
+          },
+        );
+        final reviews = {
+          for (final m in unwrapObject(response)['months'] as List<dynamic>)
+            if (m is Map<String, dynamic>) (m['year'], m['month']): m['review'],
+        };
+        return [
+          for (final period in months)
+            switch (reviews[(period.year, period.month)]) {
+              final Map<String, dynamic> review =>
+                MonthlyReview.fromJson(review),
+              _ => null,
+            },
+        ];
+      } on DioException catch (e, st) {
+        // An older server looks for a review called "quarter".
+        if (e.response?.statusCode != 404) rethrowAsApiError(e, st);
+        _hasQuarter = false;
+      } catch (e, st) {
+        rethrowAsApiError(e, st);
+      }
+    }
+    return super.getMonths(
+      employeeId,
+      months,
+      mine: mine,
+      scopeRole: scopeRole,
+    );
   }
 
   @override

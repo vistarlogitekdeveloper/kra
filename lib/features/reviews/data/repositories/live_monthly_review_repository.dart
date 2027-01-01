@@ -46,7 +46,7 @@ class RosterEntry {
 /// for each real employee on first view, and stage submissions persist
 /// for the session. Once a monthly backend ships, this whole class is
 /// replaced by a straight API implementation.
-class LiveMonthlyReviewRepository implements MonthlyReviewRepository {
+class LiveMonthlyReviewRepository extends MonthlyReviewRepository {
   /// Fetches the role-appropriate set of real employees. Called lazily
   /// the first time a given month is viewed.
   final Future<List<RosterEntry>> Function() loadRoster;

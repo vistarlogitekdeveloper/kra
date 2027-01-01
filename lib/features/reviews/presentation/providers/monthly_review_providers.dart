@@ -485,18 +485,30 @@ final reviewComplianceProvider = FutureProvider.autoDispose
 /// Invalidating a family root clears every instance, so all months and all
 /// employees are dropped, not just the one on screen.
 void invalidateReviewCaches(WidgetRef ref) {
-  ref.invalidate(monthlyReviewListProvider);
-  ref.invalidate(defaultReviewPeriodProvider);
-  ref.invalidate(quarterlyReviewDashboardProvider);
+  invalidateReviewLists(ref.invalidate);
   ref.invalidate(quarterlySheetProvider);
 }
+
+/// The same without the quarterly sheets: for a save made on a sheet, which
+/// shows the review the save was answered with.
+void invalidateReviewLists(void Function(ProviderOrFamily) invalidate) {
+  invalidate(monthlyReviewListProvider);
+  invalidate(defaultReviewPeriodProvider);
+  invalidate(quarterlyReviewDashboardProvider);
+}
+
+/// What [quarterlySheetProvider] loads.
+typedef QuarterlySheet = ({
+  List<ReviewPeriod> months,
+  List<MonthlyReview?> reviews
+});
 
 /// One employee's three monthly reviews for the quarter that contains
 /// `anchor`. Any month with no review yet comes back null. Powers the
 /// quarterly KRA sheet.
-final quarterlySheetProvider = FutureProvider.autoDispose.family<
-    ({List<ReviewPeriod> months, List<MonthlyReview?> reviews}),
-    ({String employeeId, ReviewPeriod anchor})>((ref, args) async {
+final quarterlySheetProvider = FutureProvider.autoDispose
+    .family<QuarterlySheet, ({String employeeId, ReviewPeriod anchor})>(
+        (ref, args) async {
   final scope = ref.watch(currentReviewScopeProvider);
   final repo = ref.read(monthlyReviewRepositoryProvider);
   final months = quarterMonthsFor(args.anchor);
@@ -506,29 +518,11 @@ final quarterlySheetProvider = FutureProvider.autoDispose.family<
   // and the self-id filter below would find nothing. A manager viewing a
   // report's sheet (employeeId != own) keeps the default role scope.
   final isOwnSheet = scope != null && args.employeeId == scope.userId;
-  final reviews = <MonthlyReview?>[];
-  for (final period in months) {
-    final list = await repo.listMonthlyReviews(
-      year: period.year,
-      month: period.month,
-      mine: isOwnSheet,
-      scopeRole: scope?.role,
-    );
-    final matches = list.where((s) => s.employeeId == args.employeeId).toList();
-    if (matches.isEmpty) {
-      reviews.add(null);
-      continue;
-    }
-    final full = await repo.getReview(matches.first.id);
-    // The employee's project location rides on the LIST payload but not on the
-    // detail one (the backend's findHeader joins no project_locations), so the
-    // sheet header would never see it. The list row for this very review is
-    // already in hand — carry it across rather than adding a second fetch, and
-    // leave it null when neither source knows, so the header omits the field
-    // instead of asserting "not assigned".
-    reviews.add(full.projectLocation != null
-        ? full
-        : full.copyWith(projectLocation: matches.first.projectLocation));
-  }
+  final reviews = await repo.getMonths(
+    args.employeeId,
+    months,
+    mine: isOwnSheet,
+    scopeRole: scope?.role,
+  );
   return (months: months, reviews: reviews);
 });

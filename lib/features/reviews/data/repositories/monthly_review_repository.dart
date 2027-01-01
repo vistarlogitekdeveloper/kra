@@ -37,6 +37,44 @@ abstract class MonthlyReviewRepository {
   /// Full [MonthlyReview] for [id] — rows and stage records populated.
   Future<MonthlyReview> getReview(String id);
 
+  /// One employee's review in each of [months], null where the caller has none
+  /// to see: what the quarterly sheet shows.
+  ///
+  /// Finds each month's review in that month's list, so it opens only what the
+  /// list shows this caller, and reads the months at the same time. [mine] and
+  /// [scopeRole] are those of [listMonthlyReviews].
+  Future<List<MonthlyReview?>> getMonths(
+    String employeeId,
+    List<ReviewPeriod> months, {
+    bool mine = false,
+    UserRole? scopeRole,
+  }) =>
+      Future.wait([
+        for (final period in months)
+          () async {
+            final list = await listMonthlyReviews(
+              year: period.year,
+              month: period.month,
+              mine: mine,
+              scopeRole: scopeRole,
+            );
+            for (final summary in list) {
+              if (summary.employeeId != employeeId) continue;
+              final full = await getReview(summary.id);
+              // The employee's project location rides on the LIST payload but
+              // not on the detail one (the backend's findHeader joins no
+              // project_locations), so the sheet header would never see it.
+              // Carry it across, and leave it null when neither source knows,
+              // so the header omits the field instead of asserting "not
+              // assigned".
+              return full.projectLocation != null
+                  ? full
+                  : full.copyWith(projectLocation: summary.projectLocation);
+            }
+            return null;
+          }(),
+      ]);
+
   /// Submits [stage] on [reviewId]. Payload varies by stage:
   ///   * Rating stages — [rowScores] maps row id → the actor's score.
   ///   * Management review — [approved] `true` advances, `false` returns

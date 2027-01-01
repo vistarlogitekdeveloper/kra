@@ -97,8 +97,14 @@ class ApiConstants {
   //   GET  $monthlyReviews/:id                 → MonthlyReview
   //   POST $monthlyReviews/:id/submit-stage    → submit/advance a stage
   //   POST $monthlyReviews/:id/mark-paid        → mark one month paid
+  //   GET  $monthlyReviews/quarter?employeeId=&year=&month=
+  //                                             → the quarterly sheet's reviews
   //   POST $monthlyReviews/mark-paid-quarter    → settle a whole quarter
   static const String monthlyReviews = '/reviews/monthly';
+
+  /// One employee's three reviews of a quarter in one call. An older server
+  /// has no such address and answers 404.
+  static const String monthlyReviewsQuarter = '$monthlyReviews/quarter';
 
   /// Settle a quarter's incentive in one call: `{ reviewIds: [...] }`, all
   /// marked paid together or none. The incentive is calculated per month and
