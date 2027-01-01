@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_colors.dart';
+import '../core/first_frame.dart';
 import '../core/observability/app_logger.dart';
 
 const _tag = 'bootstrap';
@@ -60,8 +61,9 @@ Future<void> bootstrap(
   };
 
   await runZonedGuarded(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+    final binding = WidgetsFlutterBinding.ensureInitialized();
     if (beforeRunApp != null) await beforeRunApp();
+    unawaited(openWithFonts(binding));
     runApp(builder());
   }, (error, stack) {
     AppLog.e(_tag, 'uncaught zone error', error: error, stackTrace: stack);
