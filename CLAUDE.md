@@ -252,7 +252,7 @@ flutter pub get
 flutter analyze          # must be 0 issues
 flutter test             # must end "All tests passed!"
 flutter run -d chrome
-flutter build web --release
+flutter build web --release --dart-define=API_BASE=https://api.vistarlogitek.com/api/v1/kra/
 ```
 
 The backend is on Render's free tier: the first request after ~15 min of inactivity takes

@@ -1,3 +1,18 @@
+/// A release build has to be told its server. Without
+/// `--dart-define=API_BASE=...` it does not compile; before, it quietly
+/// used production. Debug runs and tests keep the default below.
+class ReleaseNeedsAddress {
+  const ReleaseNeedsAddress()
+      : assert(
+          !const bool.fromEnvironment('dart.vm.product') ||
+              const String.fromEnvironment('API_BASE') != '',
+          'No server address. Build with cf-build.sh, or add '
+          '--dart-define=API_BASE=https://<host>/api/v1/kra/',
+        );
+}
+
+const releaseNeedsAddress = ReleaseNeedsAddress();
+
 /// Single source of truth for backend connectivity.
 ///
 /// To switch environments, change [_environment] below or pass

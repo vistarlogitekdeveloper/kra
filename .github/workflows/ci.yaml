@@ -147,7 +147,8 @@ jobs:
       - run: flutter pub get
 
       - name: Build web (WASM)
-        run: flutter build web --release --wasm
+        # Nothing is published from here, so the check names UAT.
+        run: flutter build web --release --wasm --dart-define=API_BASE=https://uat-api.vistarlogitek.com/api/v1/kra/
 
       # NOT redundant with the step above. `flutter build web --wasm` has been
       # observed reporting "Failed to compile application for the Web" while the
@@ -219,6 +220,7 @@ jobs:
       - name: Build APK (obfuscated)
         run: |
           flutter build apk --release \
+            --dart-define=API_BASE=https://api.vistarlogitek.com/api/v1/kra/ \
             --obfuscate --split-debug-info=build/symbols/android
 
       # Same reason as the WASM assertion: `flutter build apk` has been observed
@@ -276,6 +278,7 @@ jobs:
       - name: Build iOS (no codesign)
         run: |
           flutter build ios --release --no-codesign \
+            --dart-define=API_BASE=https://api.vistarlogitek.com/api/v1/kra/ \
             --obfuscate --split-debug-info=build/symbols/ios
 
       - uses: actions/upload-artifact@v4

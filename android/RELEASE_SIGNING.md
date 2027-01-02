@@ -39,7 +39,7 @@ reset it, but that takes days; keep the backup.
 1. Raise `version:` in `pubspec.yaml`. The number after `+` (the versionCode)
    must go up for every upload, e.g. `1.0.1+2` → `1.0.2+3`; Play refuses a
    number it has seen.
-2. Build: `flutter build appbundle --release`.
+2. Build: `flutter build appbundle --release --dart-define=API_BASE=https://api.vistarlogitek.com/api/v1/kra/`.
    The build prints which key it used. Without `key.properties` it falls back
    to the debug key, which is fine for a test build only: Play rejects it.
 3. Check the signer is the upload key, not `CN=Android Debug`:
