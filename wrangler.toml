@@ -4,7 +4,7 @@
 # the whole app is the compiled Flutter bundle in build/web. This matches the
 # default Workers Builds deploy command `npx wrangler deploy`.
 #
-#   Build command:   flutter build web --release
+#   Build command:   bash cf-build.sh   (set in the Cloudflare dashboard)
 #   Deploy command:  npx wrangler deploy      (uploads the [assets] dir below)
 
 # `name` must match the connected Cloudflare Worker (the CI expects "kra").

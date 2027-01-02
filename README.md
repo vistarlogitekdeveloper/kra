@@ -76,12 +76,13 @@ them nothing is initialised, the telemetry code is tree-shaken out of the web
 build and the app behaves exactly as before.
 
 - **Live web app.** Built by Cloudflare Workers Builds (Worker `kra`, see
-  `wrangler.toml`) with the build command typed in the Cloudflare dashboard.
+  `wrangler.toml`); the build command in the Cloudflare dashboard must be
+  `bash cf-build.sh`. `main` talks to production, every other branch to UAT; the
+  build variable `API_BASE_URL` overrides both. A release build without an
+  address stops: an APK needs `--dart-define=API_BASE=https://api.vistarlogitek.com/api/v1/kra/`.
   To switch analytics on: under Settings > Build > Variables and secrets add
   `ET_APP_ID` = `kra_app` and `ET_WRITE_KEY` (encrypted; paste the values with
-  no leading space or newline), then append
-  `--dart-define=ET_APP_ID=$ET_APP_ID --dart-define=ET_WRITE_KEY=$ET_WRITE_KEY`
-  to the dashboard's `flutter build web` command and redeploy.
+  no leading space or newline), then redeploy.
 - **APK / other builds.** Add
   `--dart-define=ET_APP_ID=kra_app --dart-define=ET_WRITE_KEY=wk_...`.
 
